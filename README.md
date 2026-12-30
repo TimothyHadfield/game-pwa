@@ -29,8 +29,11 @@ $0, no build step, no dependencies. Pilots: [Battleship](https://timothyhadfield
   installs a new worker that takes over at once and deletes only this folder's older caches.
 - **Open pages notice new deploys.** On load, on every return to the page, and when the connection comes back
   (at most once a minute), `pwa.js` sends a no-store `HEAD` for the page and compares `Last-Modified` with the
-  page's own (Pages stamps every file with the deploy time; same trick as Estimator Quiz). Newer means a new
-  deploy: if the game says it's a safe moment, the page reloads itself once; otherwise a small
+  page's own. **A newer date is only a hint**: GitHub's servers stamp one deploy 1-6 s apart. So the live page is
+  then fetched and compared: another build number, or another text than the worker's saved copy, is a new build.
+  If the date is over a minute later, the saved files are compared too, so a deploy with a forgotten build
+  number still counts and one of notes or tests only does not. No date newer, no download. On a real new build:
+  if the game says it's a safe moment, the page reloads itself once; otherwise a small
   **"New version — tap to reload"** pill appears at the top (× hides it until the next deploy).
 - **Escape hatch:** add `?nosw` to any URL to bypass the worker for that request.
 - **Games only.** Never put it on the Hub at `/`: its scope would cover every game folder.
@@ -109,7 +112,14 @@ must restart it; the cold open and weak-signal checks also require the worker (n
 page, the game's own `location.reload()`) while a deploy check is in flight and the next page is slow to
 arrive; the check must be aborted at once, no check may start while the page is leaving, and no console error.
 
+`test/deploy.mjs` (also in `npm test`, WebKit + Chromium): what counts as a new build. The same build stamped
+1, 3 and 6 s later or redeployed 10 minutes later does nothing (safe moment, mid-game, no worker); a bumped
+number, a changed page and a changed script with nothing bumped each reload once; uneven stamps never cause a
+second reload or bring a closed pill back; a lost connection stays silent. `--pwa <old pwa.js>` shows it fail.
+
 ## Not verified
+- The false update itself on a phone: the 1-6 s date spread was measured on Fitness and Fantasy, and is
+  imitated here by a local server.
 - A real iPhone's home-screen app (standalone window, status bar, how long iOS keeps the cache: Safari may
   evict a site's storage after ~7 days without a visit). Checked only in headless WebKit and Chromium.
 - iOS keeps the home-screen app's storage apart from Safari's: the icon must be opened once online before it
@@ -117,6 +127,10 @@ arrive; the check must be aborted at once, no check may start while the page is 
 - In the home-screen app, the "All games" link (`../`) leaves the game's scope, so iOS opens it in a Safari sheet.
 
 ## Changelog
+- **1.5.0** (2026-12-30): no more false "New version". Until now a newer `Last-Modified` alone reloaded the page or
+  showed the pill, and GitHub's servers date one deploy 1-6 s apart. `pwa.js` now confirms a real difference
+  first (see "Open pages notice new deploys"); pill, words and API unchanged. New `test/deploy.mjs`: 1.4.0 passes
+  10/22 in WebKit and Chromium, 1.5.0 22/22 in both. `sw.js`, `pwa-check.mjs`: version stamp only.
 - **1.4.0** (2026-10-28): no more "Fetch API cannot load … due to access control checks" console errors
   when a page leaves (reload, navigation) while the deploy check is in flight. WebKit cuts that fetch as soon as
   a navigation starts and logs it, so games' "no console errors" UI tests failed at random (about 1 in 3 in
