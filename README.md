@@ -18,7 +18,9 @@ $0, no build step, no dependencies. Pilots: [Battleship](https://timothyhadfield
 - **Network first, always.** Every request for the game's own files goes to the network, revalidated past the
   browser's HTTP cache (`cache: "no-cache"`; Pages answers a quick 304). The saved copy is used **only when the
   network fails** (airplane mode, no signal, server down) **or takes over 5 s** (a weak signal; then only the
-  exact same URL is used, so a page never mixes builds, and for the next 30 s it waits only 0.4 s). So online
+  exact same URL is used, and for the next 30 s it waits only 0.4 s). Files imported with a `?v=` stamp that
+  goes up when they change can't mix builds; **a plain `import "./x.js"` can**: just after an update, on a weak
+  signal, an old saved `x.js` may run next to the new page until the next load. So stamp every import. Online
   you get exactly what Pages serves, and the worker even removes Pages' 10-minute HTTP-cache staleness.
 - **A broken install changes nothing.** If the new build's install can't reach a file (network error), the
   install fails and the old worker keeps its complete offline copy.
